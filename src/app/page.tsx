@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Search, ExternalLink, Sparkles, Loader2 } from 'lucide-react';
+import { Search, ExternalLink, Sparkles, Loader2, LayoutGrid, List, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface Match {
   score: number;
@@ -19,6 +19,12 @@ interface SearchResponse {
   success: boolean;
   matches: Match[];
   total: number;
+}
+
+interface GroupedMatches {
+  topMatches: Match[];
+  goodMatches: Match[];
+  otherMatches: Match[];
 }
 
 export default function Home() {
@@ -74,6 +80,20 @@ export default function Home() {
   useEffect(() => {
     if (searched) handleSearch();
   }, [page]);
+
+  // Group matches by score
+  const groupMatchesByScore = (matches: Match[]): GroupedMatches => {
+    return {
+      topMatches: matches.filter(m => m.score >= 0.45),
+      goodMatches: matches.filter(m => m.score >= 0.35 && m.score < 0.45),
+      otherMatches: matches.filter(m => m.score < 0.35)
+    };
+  };
+
+  const groupedMatches = groupMatchesByScore(results);
+  const totalPages = Math.ceil(total / limit);
+  const startResult = (page - 1) * limit + 1;
+  const endResult = Math.min(page * limit, total);
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-50 p-8 flex flex-col items-center">
@@ -136,121 +156,350 @@ export default function Home() {
         {searched && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex justify-between items-center">
-              <h2 className="text-2xl font-semibold text-amber-500">
-                {results.length} Companies Found
-              </h2>
+              <div>
+                <h2 className="text-2xl font-semibold">
+                  <span className="text-amber-500">{total}</span> <span className="text-slate-200">Companies Found</span>
+                </h2>
+                <p className="text-sm text-slate-500 mt-1">Showing {startResult}-{endResult} of {total} results</p>
+              </div>
 
-              <div className="flex gap-2">
-                <Button
-                  variant={view === 'detailed' ? 'outline' : 'ghost'}
-                  size="sm"
+              <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1">
+                <button
                   onClick={() => setView('detailed')}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                    view === 'detailed'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
                 >
+                  <LayoutGrid className="w-4 h-4" />
                   Detailed
-                </Button>
-
-                <Button
-                  variant={view === 'compact' ? 'outline' : 'ghost'}
-                  size="sm"
+                </button>
+                <button
                   onClick={() => setView('compact')}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                    view === 'compact'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
                 >
+                  <List className="w-4 h-4" />
                   Compact
-                </Button>
+                </button>
               </div>
             </div>
 
-            {/* Cards */}
-            <div className="grid gap-4">
-              {results.map((company, index) =>
-                view === 'detailed' ? (
-                  <Card
-                    key={index}
-                    className="bg-slate-900 border-slate-800 overflow-hidden hover:border-slate-700 transition-colors"
-                  >
-                    <CardContent className="p-6">
-                      <div className="flex justify-between items-start mb-4">
-                        <div>
-                          <h3 className="text-xl font-bold text-slate-100 mb-1">{company.name}</h3>
-                          <div className="flex items-center gap-2 text-sm text-slate-500">
-                            <Sparkles className="w-3 h-3 text-amber-500" />
-                            <span>Relevance Score</span>
-                          </div>
-                        </div>
-
-                        <Badge className="bg-slate-950/50 text-amber-500 border-amber-500/20">
-                          <Sparkles className="w-3 h-3 mr-1" />
-                          Top Match
-                        </Badge>
-                      </div>
-
-                      <div className="mb-6 flex items-center gap-4">
-                        <Progress
-                          value={company.score * 100}
-                          className="h-2 bg-slate-800"
-                          indicatorClassName="bg-amber-500"
-                        />
-                        <span className="text-sm font-medium text-amber-500 w-12 text-right">
-                          {Math.round(company.score * 100)}%
-                        </span>
-                      </div>
-
-                      <p className="text-slate-400 leading-relaxed mb-6 line-clamp-3">
-                        {company.description}
-                      </p>
-
-                      <Button
-                        onClick={() => window.open(company.website, '_blank')}
-                        className="bg-amber-600 hover:bg-amber-700 text-white"
-                      >
-                        Visit Website <ExternalLink className="w-4 h-4 ml-2" />
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <Card key={index} className="bg-slate-900 border-slate-800 hover:border-slate-700">
-                    <CardContent className="p-4 flex justify-between items-center">
-                      <div>
-                        <h3 className="text-lg font-semibold text-slate-100">{company.name}</h3>
-                        <p className="text-sm text-slate-500 line-clamp-1">{company.description}</p>
-                      </div>
-
-                      <div className="flex items-center gap-4">
-                        <span className="text-amber-500 font-semibold text-sm">
-                          {Math.round(company.score * 100)}%
-                        </span>
-
-                        <Button
-                          size="sm"
-                          onClick={() => window.open(company.website, '_blank')}
-                          className="bg-amber-600 hover:bg-amber-700 text-white"
+            {/* Score-based Grouping */}
+            <div className="space-y-8">
+              {/* Top Matches */}
+              {groupedMatches.topMatches.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <h3 className="text-sm font-semibold text-amber-500 uppercase tracking-wider">
+                      Top Matches (45%+)
+                    </h3>
+                    <div className="flex-1 h-px bg-gradient-to-r from-amber-500/30 to-transparent"></div>
+                  </div>
+                  <div className="grid gap-4">
+                    {groupedMatches.topMatches.map((company, index) =>
+                      view === 'detailed' ? (
+                        <Card
+                          key={index}
+                          className="bg-slate-900 border-slate-800 overflow-hidden hover:border-slate-700 transition-all group relative"
                         >
-                          Visit <ExternalLink className="w-4 h-4 ml-1" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )
+                          <div className="absolute inset-0 bg-gradient-to-r from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                          <CardContent className="p-6 relative">
+                            <div className="flex justify-between items-start mb-4">
+                              <div>
+                                <h3 className="text-xl font-bold text-slate-100 mb-1">{company.name}</h3>
+                                <div className="flex items-center gap-2 text-sm text-slate-500">
+                                  <Sparkles className="w-3 h-3 text-amber-500" />
+                                  <span>Relevance Score</span>
+                                </div>
+                              </div>
+
+                              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 hover:bg-amber-500/10">
+                                <Sparkles className="w-3 h-3 mr-1" />
+                                Top Match
+                              </Badge>
+                            </div>
+
+                            <div className="mb-6 flex items-center gap-4">
+                              <Progress
+                                value={company.score * 100}
+                                className="h-2 bg-slate-800"
+                                indicatorClassName="bg-gradient-to-r from-amber-500 to-orange-500"
+                              />
+                              <span className="text-sm font-medium text-amber-500 w-12 text-right">
+                                {Math.round(company.score * 100)}%
+                              </span>
+                            </div>
+
+                            <p className="text-slate-400 leading-relaxed mb-6 line-clamp-3">
+                              {company.description}
+                            </p>
+
+                            <Button
+                              onClick={() => window.open(company.website, '_blank')}
+                              className="bg-amber-600 hover:bg-amber-700 text-white"
+                            >
+                              Visit Website <ExternalLink className="w-4 h-4 ml-2" />
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <Card key={index} className="bg-slate-900 border-slate-800 hover:border-slate-700 transition-all group">
+                          <CardContent className="p-4 flex justify-between items-center">
+                            <div className="flex-1 min-w-0">
+                              <h3 className="text-lg font-semibold text-slate-100">{company.name}</h3>
+                              <p className="text-sm text-slate-500 line-clamp-1">{company.description}</p>
+                            </div>
+
+                            <div className="flex items-center gap-4 ml-4">
+                              <span className="text-amber-500 font-semibold text-sm min-w-[50px] text-right">
+                                {Math.round(company.score * 100)}%
+                              </span>
+
+                              <Button
+                                size="sm"
+                                onClick={() => window.open(company.website, '_blank')}
+                                className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+                              >
+                                Visit <ExternalLink className="w-4 h-4 ml-1" />
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Good Matches */}
+              {groupedMatches.goodMatches.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <h3 className="text-sm font-semibold text-orange-500 uppercase tracking-wider">
+                      Good Matches (35-45%)
+                    </h3>
+                    <div className="flex-1 h-px bg-gradient-to-r from-orange-500/30 to-transparent"></div>
+                  </div>
+                  <div className="grid gap-4">
+                    {groupedMatches.goodMatches.map((company, index) =>
+                      view === 'detailed' ? (
+                        <Card
+                          key={index}
+                          className="bg-slate-900 border-slate-800 overflow-hidden hover:border-slate-700 transition-all group"
+                        >
+                          <CardContent className="p-6">
+                            <div className="flex justify-between items-start mb-4">
+                              <div>
+                                <h3 className="text-xl font-bold text-slate-100 mb-1">{company.name}</h3>
+                                <div className="flex items-center gap-2 text-sm text-slate-500">
+                                  <Sparkles className="w-3 h-3 text-orange-500" />
+                                  <span>Relevance Score</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="mb-6 flex items-center gap-4">
+                              <Progress
+                                value={company.score * 100}
+                                className="h-2 bg-slate-800"
+                                indicatorClassName="bg-orange-500"
+                              />
+                              <span className="text-sm font-medium text-orange-500 w-12 text-right">
+                                {Math.round(company.score * 100)}%
+                              </span>
+                            </div>
+
+                            <p className="text-slate-400 leading-relaxed mb-6 line-clamp-3">
+                              {company.description}
+                            </p>
+
+                            <Button
+                              onClick={() => window.open(company.website, '_blank')}
+                              className="bg-amber-600 hover:bg-amber-700 text-white"
+                            >
+                              Visit Website <ExternalLink className="w-4 h-4 ml-2" />
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <Card key={index} className="bg-slate-900 border-slate-800 hover:border-slate-700 transition-all">
+                          <CardContent className="p-4 flex justify-between items-center">
+                            <div className="flex-1 min-w-0">
+                              <h3 className="text-lg font-semibold text-slate-100">{company.name}</h3>
+                              <p className="text-sm text-slate-500 line-clamp-1">{company.description}</p>
+                            </div>
+
+                            <div className="flex items-center gap-4 ml-4">
+                              <span className="text-orange-500 font-semibold text-sm min-w-[50px] text-right">
+                                {Math.round(company.score * 100)}%
+                              </span>
+
+                              <Button
+                                size="sm"
+                                onClick={() => window.open(company.website, '_blank')}
+                                className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+                              >
+                                Visit <ExternalLink className="w-4 h-4 ml-1" />
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Other Matches */}
+              {groupedMatches.otherMatches.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider">
+                      Other Matches (&lt;35%)
+                    </h3>
+                    <div className="flex-1 h-px bg-gradient-to-r from-slate-500/30 to-transparent"></div>
+                  </div>
+                  <div className="grid gap-4">
+                    {groupedMatches.otherMatches.map((company, index) =>
+                      view === 'detailed' ? (
+                        <Card
+                          key={index}
+                          className="bg-slate-900 border-slate-800 overflow-hidden hover:border-slate-700 transition-all group"
+                        >
+                          <CardContent className="p-6">
+                            <div className="flex justify-between items-start mb-4">
+                              <div>
+                                <h3 className="text-xl font-bold text-slate-100 mb-1">{company.name}</h3>
+                                <div className="flex items-center gap-2 text-sm text-slate-500">
+                                  <Sparkles className="w-3 h-3 text-slate-500" />
+                                  <span>Relevance Score</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="mb-6 flex items-center gap-4">
+                              <Progress
+                                value={company.score * 100}
+                                className="h-2 bg-slate-800"
+                                indicatorClassName="bg-slate-500"
+                              />
+                              <span className="text-sm font-medium text-slate-400 w-12 text-right">
+                                {Math.round(company.score * 100)}%
+                              </span>
+                            </div>
+
+                            <p className="text-slate-400 leading-relaxed mb-6 line-clamp-3">
+                              {company.description}
+                            </p>
+
+                            <Button
+                              onClick={() => window.open(company.website, '_blank')}
+                              className="bg-amber-600 hover:bg-amber-700 text-white"
+                            >
+                              Visit Website <ExternalLink className="w-4 h-4 ml-2" />
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <Card key={index} className="bg-slate-900 border-slate-800 hover:border-slate-700 transition-all">
+                          <CardContent className="p-4 flex justify-between items-center">
+                            <div className="flex-1 min-w-0">
+                              <h3 className="text-lg font-semibold text-slate-100">{company.name}</h3>
+                              <p className="text-sm text-slate-500 line-clamp-1">{company.description}</p>
+                            </div>
+
+                            <div className="flex items-center gap-4 ml-4">
+                              <span className="text-slate-400 font-semibold text-sm min-w-[50px] text-right">
+                                {Math.round(company.score * 100)}%
+                              </span>
+
+                              <Button
+                                size="sm"
+                                onClick={() => window.open(company.website, '_blank')}
+                                className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+                              >
+                                Visit <ExternalLink className="w-4 h-4 ml-1" />
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </div>
         )}
       </div>
-      <div className="flex justify-center gap-4 mt-6">
-        <Button disabled={page === 1} onClick={() => setPage(p => p - 1)}>
-          Previous
-        </Button>
+      
+      {/* Pagination */}
+      {searched && total > limit && (
+        <div className="flex justify-center items-center gap-2 mt-8 pb-8">
+          <button
+            disabled={page === 1}
+            onClick={() => setPage(p => p - 1)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              page === 1
+                ? 'text-slate-600 cursor-not-allowed'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
+            }`}
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Previous
+          </button>
 
-        <span className="text-slate-400">
-          Page {page}
-        </span>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+              // Show first page, last page, current page, and pages around current
+              if (
+                pageNum === 1 ||
+                pageNum === totalPages ||
+                (pageNum >= page - 1 && pageNum <= page + 1)
+              ) {
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setPage(pageNum)}
+                    className={`min-w-[40px] h-10 px-3 rounded-lg text-sm font-medium transition-all ${
+                      pageNum === page
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              } else if (pageNum === page - 2 || pageNum === page + 2) {
+                return (
+                  <span key={pageNum} className="text-slate-600 px-2">
+                    ...
+                  </span>
+                );
+              }
+              return null;
+            })}
+          </div>
 
-        <Button
-          disabled={(page * limit) >= total}
-          onClick={() => setPage(p => p + 1)}
-        >
-          Next
-        </Button>
-      </div>
+          <button
+            disabled={page >= totalPages}
+            onClick={() => setPage(p => p + 1)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              page >= totalPages
+                ? 'text-slate-600 cursor-not-allowed'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
+            }`}
+          >
+            Next
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
     </main>
   );
