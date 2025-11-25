@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBar } from '@/components/SearchBar';
 import { ResultsHeader } from '@/components/ResultsHeader';
+import { ResultsLoadingSkeleton } from '@/components/ResultsLoadingSkeleton';
 import { ScoreGroupSection } from '@/components/ScoreGroupSection';
 import { Pagination } from '@/components/Pagination';
 import { Match, SearchResponse, ViewMode } from '@/types';
@@ -76,39 +77,52 @@ export default function Home() {
         />
 
         {searched && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <ResultsHeader
-              total={total}
-              startResult={startResult}
-              endResult={endResult}
-              view={view}
-              onViewChange={setView}
-            />
+          <>
+            {loading ? (
+              <ResultsLoadingSkeleton />
+            ) : (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <ResultsHeader
+                  total={total}
+                  startResult={startResult}
+                  endResult={endResult}
+                  view={view}
+                  loading={loading}
+                  onViewChange={setView}
+                />
 
-            <div className="space-y-8">
-              <ScoreGroupSection
-                title="Top Matches (45%+)"
-                matches={groupedMatches.topMatches}
-                view={view}
-                color="amber"
-                isTopMatch={true}
-              />
+                {total > 0 ? (
+                  <div className="space-y-8">
+                    <ScoreGroupSection
+                      title="Top Matches (45%+)"
+                      matches={groupedMatches.topMatches}
+                      view={view}
+                      color="amber"
+                      isTopMatch={true}
+                    />
 
-              <ScoreGroupSection
-                title="Good Matches (35-45%)"
-                matches={groupedMatches.goodMatches}
-                view={view}
-                color="orange"
-              />
+                    <ScoreGroupSection
+                      title="Good Matches (35-45%)"
+                      matches={groupedMatches.goodMatches}
+                      view={view}
+                      color="orange"
+                    />
 
-              <ScoreGroupSection
-                title="Other Matches (<35%)"
-                matches={groupedMatches.otherMatches}
-                view={view}
-                color="slate"
-              />
-            </div>
-          </div>
+                    <ScoreGroupSection
+                      title="Other Matches (<35%)"
+                      matches={groupedMatches.otherMatches}
+                      view={view}
+                      color="slate"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <p className="text-slate-400 text-lg">No companies found. Try a different search query.</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
