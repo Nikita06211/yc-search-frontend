@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBar } from '@/components/SearchBar';
 import { ResultsHeader } from '@/components/ResultsHeader';
 import { ResultsLoadingSkeleton } from '@/components/ResultsLoadingSkeleton';
 import { ScoreGroupSection } from '@/components/ScoreGroupSection';
 import { Pagination } from '@/components/Pagination';
-import { Match, SearchResponse, ViewMode } from '@/types';
+import { Match, ViewMode } from '@/types';
+import { parseSearchResponse } from '@/utils/searchResponse';
 import { groupMatchesByScore } from '@/utils/matchUtils';
 
 export default function Home() {
@@ -20,9 +21,16 @@ export default function Home() {
   const [total, setTotal] = useState(0);
   const [view, setView] = useState<ViewMode>('detailed');
 
-  const handleSearch = async () => {
-    if (!query.trim()) return;
+  const [error, setError] = useState('');
+  const submittedQuery = useRef('');
+  const requestId = useRef(0);
 
+  const handleSearch = async (requestedPage = 1, searchQuery = query) => {
+    if (!searchQuery.trim()) return;
+    const currentRequest = ++requestId.current;
+    submittedQuery.current = searchQuery.trim();
+    setPage(requestedPage);
+    setError('');
     setLoading(true);
     setSearched(true);
 
@@ -30,38 +38,33 @@ export default function Home() {
       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
       if (!baseUrl) {
-        console.error('NEXT_PUBLIC_BASE_URL is not defined');
-        return;
+        throw new Error('Search is not configured. Please contact the site owner.');
       }
 
-      const res = await fetch(`${baseUrl}/search`, {
+      const res = await fetch(`${baseUrl.replace(/\/$/, '')}/search`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, page, limit }),
+        body: JSON.stringify({ query: searchQuery.trim(), page: requestedPage, limit }),
+        signal: AbortSignal.timeout(60_000),
       });
 
-      const data: SearchResponse = await res.json();
+      const data = parseSearchResponse(await res.json(), res.ok);
+      if (currentRequest !== requestId.current) return;
       setResults(data.matches);
       setTotal(data.total);
-
-      if (!res.ok) throw new Error('Failed to fetch results');
-      if (data.success) {
-        setResults(data.matches);
-      }
-    } catch (error) {
-      console.error('Error searching:', error);
+    } catch {
+      if (currentRequest !== requestId.current) return;
+      setResults([]);
+      setTotal(0);
+      setError('Unable to search right now. Please try again.');
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (searched) handleSearch();
-  }, [page]);
-
   const groupedMatches = groupMatchesByScore(results);
   const totalPages = Math.ceil(total / limit);
-  const startResult = (page - 1) * limit + 1;
+  const startResult = total === 0 ? 0 : (page - 1) * limit + 1;
   const endResult = Math.min(page * limit, total);
 
   return (
@@ -73,10 +76,12 @@ export default function Home() {
           query={query}
           loading={loading}
           onQueryChange={setQuery}
-          onSearch={handleSearch}
+          onSearch={() => void handleSearch()}
         />
 
-        {searched && (
+        {error && <p role="alert" className="text-red-400">{error}</p>}
+
+        {searched && !error && (
           <>
             {loading ? (
               <ResultsLoadingSkeleton />
@@ -126,11 +131,11 @@ export default function Home() {
         )}
       </div>
 
-      {searched && total > limit && (
+      {searched && !loading && !error && total > limit && (
         <Pagination
           currentPage={page}
           totalPages={totalPages}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => void handleSearch(nextPage, submittedQuery.current)}
         />
       )}
     </main>
